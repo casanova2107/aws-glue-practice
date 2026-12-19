@@ -1,0 +1,14 @@
+services:
+  floci-dev:
+    image: floci/floci:latest
+    ports:
+      - "4566:4566"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+
+  floci-prod:
+    image: floci/floci:latest
+    ports:
+      - "4567:4566"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
