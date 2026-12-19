@@ -1,0 +1,58 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Glue ETL Job promoted across dev and prod
+
+Parameters:
+  Environment:
+    Type: String
+    AllowedValues: [dev, prod]
+    Default: dev
+
+  GlueWorkers:
+    Type: Number
+    Default: 2
+
+Mappings:
+  EnvConfig:
+    dev:
+      WorkerType: G.1X
+    prod:
+      WorkerType: G.2X
+
+Resources:
+  ScriptsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub "company-glue-scripts-${Environment}"
+
+  GlueJobRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub "glue-etl-role-${Environment}"
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: glue.amazonaws.com
+            Action: sts:AssumeRole
+
+  SalesEtlJob:
+    Type: AWS::Glue::Job
+    Properties:
+      Name: !Sub "sales-etl-${Environment}"
+      Role: !GetAtt GlueJobRole.Arn
+      GlueVersion: "4.0"
+      WorkerType: !FindInMap [EnvConfig, !Ref Environment, WorkerType]
+      NumberOfWorkers: !Ref GlueWorkers
+      Command:
+        Name: glueetl
+        PythonVersion: "3"
+        ScriptLocation: !Sub "s3://${ScriptsBucket}/jobs/etl.py"
+      DefaultArguments:
+        "--ENV": !Ref Environment
+        "--SOURCE_BUCKET": !Sub "company-raw-data-${Environment}"
+        "--TARGET_BUCKET": !Sub "company-curated-data-${Environment}"
+
+Outputs:
+  GlueJobName:
+    Value: !Ref SalesEtlJob
